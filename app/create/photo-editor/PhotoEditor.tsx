@@ -1,5 +1,6 @@
+"use client";
 
-import { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function PhotoEditor() {
@@ -90,6 +91,13 @@ export default function PhotoEditor() {
 
   const handleCameraCapture = async () => {
     try {
+      // Check if mediaDevices is available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.warn('Camera API not available, falling back to file input');
+        cameraInputRef.current?.click();
+        return;
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
       const video = document.createElement('video');
       video.srcObject = stream;
@@ -100,13 +108,25 @@ export default function PhotoEditor() {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         const ctx = canvas.getContext('2d');
-        ctx?.drawImage(video, 0, 0);
+        if (ctx) {
+          ctx.drawImage(video, 0, 0);
 
+          stream.getTracks().forEach(track => track.stop());
+
+          const imageData = canvas.toDataURL();
+          setUploadedImage(imageData);
+          setActiveTab('editor');
+        } else {
+          console.error('Could not get canvas context');
+          stream.getTracks().forEach(track => track.stop());
+          cameraInputRef.current?.click();
+        }
+      };
+
+      video.onerror = () => {
+        console.error('Video error occurred');
         stream.getTracks().forEach(track => track.stop());
-
-        const imageData = canvas.toDataURL();
-        setUploadedImage(imageData);
-        setActiveTab('editor');
+        cameraInputRef.current?.click();
       };
     } catch (error) {
       console.error('Camera access error:', error);
@@ -154,28 +174,36 @@ export default function PhotoEditor() {
 
   const handleLayerMouseDown = useCallback((e: React.MouseEvent, index: number) => {
     e.stopPropagation();
-    setSelectedLayer(index);
-    setIsDragging(true);
-    setDragStart({
-      x: e.clientX,
-      y: e.clientY
-    });
+    if (index >= 0 && index < textLayers.length) {
+      setSelectedLayer(index);
+      setIsDragging(true);
+      setDragStart({
+        x: e.clientX,
+        y: e.clientY
+      });
 
-    const newLayers = [...textLayers];
-    newLayers[index].isDragging = true;
-    setTextLayers(newLayers);
+      const newLayers = [...textLayers];
+      newLayers[index] = { ...newLayers[index], isDragging: true };
+      setTextLayers(newLayers);
+    }
   }, [textLayers]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (isDragging && selectedLayer < textLayers.length && canvasRef.current) {
+    if (isDragging && selectedLayer >= 0 && selectedLayer < textLayers.length && canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect();
       const deltaX = (e.clientX - dragStart.x) / rect.width * 100;
       const deltaY = (e.clientY - dragStart.y) / rect.height * 100;
 
       const newLayers = [...textLayers];
-      newLayers[selectedLayer].x = Math.max(0, Math.min(100, newLayers[selectedLayer].x + deltaX));
-      newLayers[selectedLayer].y = Math.max(0, Math.min(100, newLayers[selectedLayer].y + deltaY));
-      setTextLayers(newLayers);
+      const currentLayer = newLayers[selectedLayer];
+      if (currentLayer) {
+        newLayers[selectedLayer] = {
+          ...currentLayer,
+          x: Math.max(0, Math.min(100, currentLayer.x + deltaX)),
+          y: Math.max(0, Math.min(100, currentLayer.y + deltaY))
+        };
+        setTextLayers(newLayers);
+      }
 
       setDragStart({ x: e.clientX, y: e.clientY });
     }
@@ -188,15 +216,15 @@ export default function PhotoEditor() {
   }, [textLayers]);
 
   const updateTextLayer = (field: string, value: any) => {
-    if (selectedLayer < textLayers.length) {
+    if (selectedLayer >= 0 && selectedLayer < textLayers.length) {
       const newLayers = [...textLayers];
-      newLayers[selectedLayer][field] = value;
+      newLayers[selectedLayer] = { ...newLayers[selectedLayer], [field]: value };
       setTextLayers(newLayers);
     }
   };
 
   const moveLayerUp = () => {
-    if (selectedLayer < textLayers.length - 1) {
+    if (selectedLayer >= 0 && selectedLayer < textLayers.length - 1) {
       const newLayers = [...textLayers];
       [newLayers[selectedLayer], newLayers[selectedLayer + 1]] = [newLayers[selectedLayer + 1], newLayers[selectedLayer]];
       setTextLayers(newLayers);
@@ -205,7 +233,7 @@ export default function PhotoEditor() {
   };
 
   const moveLayerDown = () => {
-    if (selectedLayer > 0) {
+    if (selectedLayer > 0 && selectedLayer < textLayers.length) {
       const newLayers = [...textLayers];
       [newLayers[selectedLayer], newLayers[selectedLayer - 1]] = [newLayers[selectedLayer - 1], newLayers[selectedLayer]];
       setTextLayers(newLayers);
@@ -214,9 +242,11 @@ export default function PhotoEditor() {
   };
 
   const deleteLayer = () => {
-    const newLayers = textLayers.filter((_, index) => index !== selectedLayer);
-    setTextLayers(newLayers);
-    setSelectedLayer(Math.max(0, selectedLayer - 1));
+    if (selectedLayer >= 0 && selectedLayer < textLayers.length) {
+      const newLayers = textLayers.filter((_, index) => index !== selectedLayer);
+      setTextLayers(newLayers);
+      setSelectedLayer(Math.max(0, Math.min(selectedLayer, newLayers.length - 1)));
+    }
   };
 
   const applyCrop = (ratioData: any) => {
@@ -227,73 +257,99 @@ export default function PhotoEditor() {
   };
 
   const saveToGallery = async () => {
-    if (!canvasRef.current || !uploadedImage) return;
+    if (!canvasRef.current || !uploadedImage) {
+      console.warn('No image to save');
+      return;
+    }
 
     try {
       // Create a temporary canvas to render the final image
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) {
+        console.error('Could not get canvas context');
+        return;
+      }
 
       canvas.width = 800;
       canvas.height = 1200;
 
+      // Define renderLayersAndSave function outside the block
+      const renderLayersAndSave = () => {
+        // Draw text layers and stickers
+        if (!ctx) return;
+        
+        textLayers.forEach(layer => {
+          const x = (layer.x / 100) * canvas.width;
+          const y = (layer.y / 100) * canvas.height;
+
+          if (layer.type === 'text') {
+            ctx.font = `${layer.fontSize * 2}px ${layer.fontFamily}`;
+            ctx.fillStyle = layer.color;
+            ctx.textAlign = 'center';
+            ctx.fillText(layer.text, x, y);
+          } else if (layer.type === 'sticker') {
+            ctx.font = `${layer.size * 2}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.fillText(layer.content, x, y);
+          }
+        });
+
+        // Convert to blob and trigger download
+        canvas.toBlob(blob => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `festival-poster-${Date.now()}.jpg`;
+            a.click();
+            URL.revokeObjectURL(url);
+          } else {
+            console.error('Could not create blob from canvas');
+          }
+        }, 'image/jpeg', 0.9);
+      };
+
       // Draw background image
       const img = new Image();
       img.onload = async () => {
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-        // Apply filters
-        if (selectedFilter !== 'none') {
-          ctx.filter = getFilterStyle();
+        try {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        }
 
-        // Draw frame if selected
-        if (selectedFrame) {
-          const frameImg = new Image();
-          frameImg.crossOrigin = 'anonymous';
-          frameImg.onload = () => {
-            ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
+          // Apply filters
+          if (selectedFilter !== 'none') {
+            ctx.filter = getFilterStyle();
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            ctx.filter = 'none'; // Reset filter for subsequent operations
+          }
+
+          // Draw frame if selected
+          if (selectedFrame) {
+            const frameImg = new Image();
+            frameImg.crossOrigin = 'anonymous';
+            frameImg.onload = () => {
+              try {
+                ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
+                renderLayersAndSave();
+              } catch (error) {
+                console.error('Error drawing frame:', error);
+                renderLayersAndSave();
+              }
+            };
+            frameImg.onerror = () => {
+              console.error('Error loading frame image');
+              renderLayersAndSave();
+            };
+            frameImg.src = frames.find(f => f.id === selectedFrame)?.image || '';
+          } else {
             renderLayersAndSave();
-          };
-          frameImg.src = frames.find(f => f.id === selectedFrame)?.image || '';
-        } else {
-          renderLayersAndSave();
+          }
+        } catch (error) {
+          console.error('Error in image processing:', error);
         }
-
-        function renderLayersAndSave() {
-          // Draw text layers and stickers
-          if (!ctx) return;
-          
-          textLayers.forEach(layer => {
-            const x = (layer.x / 100) * canvas.width;
-            const y = (layer.y / 100) * canvas.height;
-
-            if (layer.type === 'text') {
-              ctx.font = `${layer.fontSize * 2}px ${layer.fontFamily}`;
-              ctx.fillStyle = layer.color;
-              ctx.textAlign = 'center';
-              ctx.fillText(layer.text, x, y);
-            } else if (layer.type === 'sticker') {
-              ctx.font = `${layer.size * 2}px Arial`;
-              ctx.textAlign = 'center';
-              ctx.fillText(layer.content, x, y);
-            }
-          });
-
-          // Convert to blob and trigger download
-          canvas.toBlob(blob => {
-            if (blob) {
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `festival-poster-${Date.now()}.jpg`;
-              a.click();
-              URL.revokeObjectURL(url);
-            }
-          }, 'image/jpeg', 0.9);
-        }
+      };
+      img.onerror = () => {
+        console.error('Error loading uploaded image');
       };
       img.crossOrigin = 'anonymous';
       img.src = uploadedImage;
@@ -302,33 +358,49 @@ export default function PhotoEditor() {
     }
   };
 
-  const handleShare = (option: string) => {
+  const handleShare = async (option: string) => {
     const shareData = {
       title: 'My Festival Poster',
       text: 'Check out my amazing festival poster!',
       url: window.location.href
     };
 
-    switch (option) {
-      case 'WhatsApp':
-        window.open(`https://wa.me/?text=${encodeURIComponent(shareData.text + ' ' + shareData.url)}`);
-        break;
-      case 'Facebook':
-        window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareData.url)}`);
-        break;
-      case 'Twitter':
-        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareData.text)}&url=${encodeURIComponent(shareData.url)}`);
-        break;
-      case 'Instagram':
-        // Instagram doesn't support direct sharing, so download image
-        saveToGallery();
-        break;
-      case 'Copy Link':
-        navigator.clipboard.writeText(shareData.url);
-        break;
-      case 'Download':
-        saveToGallery();
-        break;
+    try {
+      switch (option) {
+        case 'WhatsApp':
+          window.open(`https://wa.me/?text=${encodeURIComponent(shareData.text + ' ' + shareData.url)}`);
+          break;
+        case 'Facebook':
+          window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareData.url)}`);
+          break;
+        case 'Twitter':
+          window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareData.text)}&url=${encodeURIComponent(shareData.url)}`);
+          break;
+        case 'Instagram':
+          // Instagram doesn't support direct sharing, so download image
+          saveToGallery();
+          break;
+        case 'Copy Link':
+          if (navigator.clipboard) {
+            await navigator.clipboard.writeText(shareData.url);
+          } else {
+            // Fallback for older browsers
+            const textArea = document.createElement('textarea');
+            textArea.value = shareData.url;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+          }
+          break;
+        case 'Download':
+          saveToGallery();
+          break;
+        default:
+          console.warn('Unknown share option:', option);
+      }
+    } catch (error) {
+      console.error('Share error:', error);
     }
     setShowShareModal(false);
   };
@@ -366,7 +438,7 @@ export default function PhotoEditor() {
             <div className="space-y-4">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white py-4 rounded-2xl font-bold hover:shadow-lg transition-all duration-200 !rounded-button"
+                className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white py-4 rounded-2xl font-bold hover:shadow-lg transition-all duration-200"
               >
                 <i className="ri-upload-line mr-2"></i>
                 Choose from Gallery
@@ -374,7 +446,7 @@ export default function PhotoEditor() {
 
               <button
                 onClick={handleCameraCapture}
-                className="w-full bg-white border-2 border-gray-200 text-gray-700 py-4 rounded-2xl font-bold hover:border-gray-300 transition-all duration-200 !rounded-button"
+                className="w-full bg-white border-2 border-gray-200 text-gray-700 py-4 rounded-2xl font-bold hover:border-gray-300 transition-all duration-200"
               >
                 <i className="ri-camera-line mr-2"></i>
                 Take Photo
@@ -454,13 +526,13 @@ export default function PhotoEditor() {
         <div className="flex items-center space-x-2">
           <button
             onClick={() => setShowShareModal(true)}
-            className="bg-green-500 text-white px-4 py-2 rounded-full font-medium !rounded-button"
+            className="bg-green-500 text-white px-4 py-2 rounded-full font-medium"
           >
             Share
           </button>
           <button
             onClick={saveToGallery}
-            className="bg-blue-500 text-white px-4 py-2 rounded-full font-medium !rounded-button"
+            className="bg-blue-500 text-white px-4 py-2 rounded-full font-medium"
           >
             Save
           </button>
@@ -664,7 +736,7 @@ export default function PhotoEditor() {
             <div className="space-y-4">
               <button
                 onClick={addTextLayer}
-                className="w-full bg-blue-500 text-white py-3 rounded-xl font-medium hover:bg-blue-600 transition-colors !rounded-button"
+                className="w-full bg-blue-500 text-white py-3 rounded-xl font-medium hover:bg-blue-600 transition-colors"
               >
                 <i className="ri-add-line mr-2"></i>
                 Add Text
@@ -762,7 +834,7 @@ export default function PhotoEditor() {
                 <button
                   onClick={moveLayerUp}
                   disabled={selectedLayer >= textLayers.length - 1}
-                  className="flex-1 bg-gray-700 text-white py-2 rounded-lg font-medium hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed !rounded-button"
+                  className="flex-1 bg-gray-700 text-white py-2 rounded-lg font-medium hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <i className="ri-arrow-up-line mr-2"></i>
                   Forward
@@ -770,7 +842,7 @@ export default function PhotoEditor() {
                 <button
                   onClick={moveLayerDown}
                   disabled={selectedLayer <= 0}
-                  className="flex-1 bg-gray-700 text-white py-2 rounded-lg font-medium hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed !rounded-button"
+                  className="flex-1 bg-gray-700 text-white py-2 rounded-lg font-medium hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <i className="ri-arrow-down-line mr-2"></i>
                   Backward
@@ -778,7 +850,7 @@ export default function PhotoEditor() {
                 <button
                   onClick={deleteLayer}
                   disabled={textLayers.length === 0}
-                  className="flex-1 bg-red-600 text-white py-2 rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed !rounded-button"
+                  className="flex-1 bg-red-600 text-white py-2 rounded-lg font-medium hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <i className="ri-delete-bin-line mr-2"></i>
                   Delete
@@ -816,7 +888,7 @@ export default function PhotoEditor() {
 
             <button
               onClick={() => setShowShareModal(false)}
-              className="w-full bg-gray-200 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-300 transition-colors !rounded-button"
+              className="w-full bg-gray-200 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-300 transition-colors"
             >
               Cancel
             </button>

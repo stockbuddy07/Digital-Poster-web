@@ -101,7 +101,7 @@ export default function TemplateDetail({ templateId }: TemplateDetailProps) {
               </div>
               <button
                 onClick={() => setIsPreviewMode(!isPreviewMode)}
-                className="bg-gray-100 text-gray-700 px-4 py-2 rounded-full text-sm font-medium hover:bg-gray-200 transition-colors !rounded-button"
+                className="bg-gray-100 text-gray-700 px-4 py-2 rounded-full text-sm font-medium hover:bg-gray-200 transition-colors"
               >
                 {isPreviewMode ? 'Exit Preview' : 'Preview'}
               </button>
@@ -121,7 +121,7 @@ export default function TemplateDetail({ templateId }: TemplateDetailProps) {
               <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity duration-200">
                 <button
                   onClick={() => setIsPreviewMode(true)}
-                  className="bg-black/50 text-white px-4 py-2 rounded-full backdrop-blur-sm !rounded-button"
+                  className="bg-black/50 text-white px-4 py-2 rounded-full backdrop-blur-sm"
                 >
                   <i className="ri-eye-line mr-2"></i>
                   Preview
@@ -157,7 +157,7 @@ export default function TemplateDetail({ templateId }: TemplateDetailProps) {
 
             <button
               onClick={handleCustomize}
-              className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white py-4 rounded-xl font-bold text-lg hover:shadow-lg transition-all duration-200 !rounded-button"
+              className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white py-4 rounded-xl font-bold text-lg hover:shadow-lg transition-all duration-200"
             >
               Customize This Template
             </button>

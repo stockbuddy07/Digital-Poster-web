@@ -5,8 +5,35 @@ import { useState } from 'react';
 import Header from '@/components/Header';
 import BottomNav from '@/components/BottomNav';
 
+type Settings = {
+  notifications: boolean;
+  autoSave: boolean;
+  watermark: boolean;
+  qualityHD: boolean;
+  language: string;
+  theme: string;
+  analytics: boolean;
+};
+
+type SettingsItem = {
+  key: string;
+  icon: string;
+  title: string;
+  description: string;
+  type: 'toggle' | 'select' | 'info';
+  premium?: boolean;
+  options?: Array<{ value: string; label: string }>;
+  action?: string;
+  onClick?: () => void;
+};
+
+type SettingsSection = {
+  title: string;
+  items: SettingsItem[];
+};
+
 export default function SettingsPage() {
-  const [settings, setSettings] = useState({
+  const [settings, setSettings] = useState<Settings>({
     notifications: true,
     autoSave: true,
     watermark: false,
@@ -24,7 +51,13 @@ export default function SettingsPage() {
   const [isClearingCache, setIsClearingCache] = useState(false);
 
   const handleToggle = (key: string) => {
-    setSettings(prev => ({ ...prev, [key]: !prev[key] }));
+    if (key in settings) {
+      setSettings(prev => ({ ...prev, [key]: !prev[key as keyof Settings] }));
+    }
+  };
+
+  const getSettingValue = (key: string): boolean | string => {
+    return settings[key as keyof Settings] as boolean | string;
   };
 
   const handleBackupNow = async () => {
@@ -95,7 +128,7 @@ export default function SettingsPage() {
     alert('Cache cleared successfully!');
   };
 
-  const settingsSections = [
+  const settingsSections: SettingsSection[] = [
     {
       title: 'General',
       items: [
@@ -224,13 +257,13 @@ export default function SettingsPage() {
                           <button
                             onClick={() => handleToggle(item.key)}
                             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                              settings[item.key] ? 'bg-blue-500' : 'bg-gray-300'
+                              getSettingValue(item.key) ? 'bg-blue-500' : 'bg-gray-300'
                             }`}
                             disabled={item.premium && !settings.watermark}
                           >
                             <span
                               className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                settings[item.key] ? 'translate-x-6' : 'translate-x-1'
+                                getSettingValue(item.key) ? 'translate-x-6' : 'translate-x-1'
                               }`}
                             />
                           </button>
@@ -238,7 +271,7 @@ export default function SettingsPage() {
                         
                         {item.type === 'select' && (
                           <select
-                            value={settings[item.key]}
+                            value={getSettingValue(item.key) as string}
                             onChange={(e) => setSettings(prev => ({ ...prev, [item.key]: e.target.value }))}
                             className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                           >
@@ -253,7 +286,7 @@ export default function SettingsPage() {
                         {item.type === 'info' && item.action && (
                           <button 
                             onClick={item.onClick}
-                            className="text-blue-500 font-medium text-sm hover:text-blue-600 !rounded-button"
+                            className="text-blue-500 font-medium text-sm hover:text-blue-600"
                           >
                             {item.action}
                           </button>
@@ -270,7 +303,7 @@ export default function SettingsPage() {
         <div className="mt-6 space-y-3">
           <button 
             onClick={() => setShowExportModal(true)}
-            className="w-full bg-white text-gray-700 py-4 rounded-2xl font-medium hover:bg-gray-50 transition-colors flex items-center justify-center space-x-2 !rounded-button"
+            className="w-full bg-white text-gray-700 py-4 rounded-2xl font-medium hover:bg-gray-50 transition-colors flex items-center justify-center space-x-2"
           >
             <i className="ri-download-line text-xl"></i>
             <span>Export All Data</span>
@@ -278,7 +311,7 @@ export default function SettingsPage() {
           
           <button 
             onClick={() => setShowClearCacheModal(true)}
-            className="w-full bg-red-50 text-red-600 py-4 rounded-2xl font-medium hover:bg-red-100 transition-colors flex items-center justify-center space-x-2 !rounded-button"
+            className="w-full bg-red-50 text-red-600 py-4 rounded-2xl font-medium hover:bg-red-100 transition-colors flex items-center justify-center space-x-2"
           >
             <i className="ri-delete-bin-line text-xl"></i>
             <span>Clear Cache</span>
@@ -311,14 +344,14 @@ export default function SettingsPage() {
               <button
                 onClick={() => setShowBackupModal(false)}
                 disabled={isBackingUp}
-                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 !rounded-button"
+                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-300 transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleBackupNow}
                 disabled={isBackingUp}
-                className="flex-1 bg-blue-600 text-white py-3 rounded-xl font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center !rounded-button"
+                className="flex-1 bg-blue-600 text-white py-3 rounded-xl font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center"
               >
                 {isBackingUp ? (
                   <>
@@ -350,14 +383,14 @@ export default function SettingsPage() {
               <button
                 onClick={() => setShowExportModal(false)}
                 disabled={isExporting}
-                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 !rounded-button"
+                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-300 transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleExportData}
                 disabled={isExporting}
-                className="flex-1 bg-green-600 text-white py-3 rounded-xl font-medium hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center !rounded-button"
+                className="flex-1 bg-green-600 text-white py-3 rounded-xl font-medium hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center justify-center"
               >
                 {isExporting ? (
                   <>
@@ -389,14 +422,14 @@ export default function SettingsPage() {
               <button
                 onClick={() => setShowClearCacheModal(false)}
                 disabled={isClearingCache}
-                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 !rounded-button"
+                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-300 transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleClearCache}
                 disabled={isClearingCache}
-                className="flex-1 bg-red-600 text-white py-3 rounded-xl font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center !rounded-button"
+                className="flex-1 bg-red-600 text-white py-3 rounded-xl font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center"
               >
                 {isClearingCache ? (
                   <>

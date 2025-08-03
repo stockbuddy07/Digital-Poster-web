@@ -106,7 +106,7 @@ export default function TemplatesPage() {
         premium: Math.random() > 0.6,
         downloads: Math.floor(Math.random() * 2000) + 100,
         style: baseTemplate.style,
-        image: `https://readdy.ai/api/search-image?query=$%7BbaseTemplate.query%7D&width=200&height=300&seq=${festivalId}${i + 1}&orientation=portrait`
+        image: `https://readdy.ai/api/search-image?query=${baseTemplate.query}&width=200&height=300&seq=${festivalId}${i + 1}&orientation=portrait`
       });
     }
     
@@ -210,7 +210,7 @@ export default function TemplatesPage() {
                   selectedCategory === category.id
                     ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg'
                     : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-                } !rounded-button`}
+                }`}
               >
                 {category.label}
               </button>
@@ -232,7 +232,7 @@ export default function TemplatesPage() {
                 setSelectedCategory('all');
                 setSelectedFestival('all');
               }}
-              className="bg-blue-500 text-white px-6 py-3 rounded-full font-medium hover:bg-blue-600 transition-colors !rounded-button"
+              className="bg-blue-500 text-white px-6 py-3 rounded-full font-medium hover:bg-blue-600 transition-colors"
             >
               Clear Filters
             </button>
@@ -283,7 +283,7 @@ export default function TemplatesPage() {
         {/* Load More Button */}
         {filteredTemplates.length > 20 && (
           <div className="text-center mt-8">
-            <button className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-8 py-3 rounded-full font-medium hover:shadow-lg transition-all duration-200 !rounded-button">
+            <button className="bg-gradient-to-r from-blue-500 to-purple-500 text-white px-8 py-3 rounded-full font-medium hover:shadow-lg transition-all duration-200">
               Load More Templates
             </button>
           </div>
@@ -296,7 +296,7 @@ export default function TemplatesPage() {
           <p className="text-purple-100 mb-4">Get access to {allTemplates.filter(t => t.premium).length}+ premium designs</p>
           <Link 
             href="/premium" 
-            className="inline-block bg-white text-purple-600 px-6 py-3 rounded-full font-medium hover:bg-purple-50 transition-colors !rounded-button"
+            className="inline-block bg-white text-purple-600 px-6 py-3 rounded-full font-medium hover:bg-purple-50 transition-colors"
           >
             <i className="ri-vip-crown-line mr-2"></i>
             Upgrade to Premium

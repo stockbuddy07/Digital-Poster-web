@@ -11,6 +11,7 @@ export async function generateStaticParams() {
   ];
 }
 
-export default function EditorPage({ params }: { params: { id: string } }) {
-  return <PosterEditor templateId={params.id} />;
+export default async function EditorPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <PosterEditor templateId={id} />;
 }

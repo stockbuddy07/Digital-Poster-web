@@ -11,6 +11,7 @@ export async function generateStaticParams() {
   ];
 }
 
-export default function PreviewPage({ params }: { params: { id: string } }) {
-  return <PreviewScreen templateId={params.id} />;
+export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <PreviewScreen templateId={id} />;
 }
