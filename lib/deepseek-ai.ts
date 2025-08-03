@@ -8,7 +8,7 @@ class DeepSeekAI {
   private baseURL: string;
 
   constructor(config: DeepSeekConfig) {
-    this.apiKey = config.apiKey || 'sk-8ce3ff442b1c424b8487417cf4d2da1a'; // Replace with your DeepSeek API key
+    this.apiKey = config.apiKey || ''; // Replace with your DeepSeek API key
     this.baseURL = config.baseURL || 'https://api.deepseek.com/v1';
   }
 
