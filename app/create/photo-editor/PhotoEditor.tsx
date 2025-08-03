@@ -264,6 +264,8 @@ export default function PhotoEditor() {
 
         function renderLayersAndSave() {
           // Draw text layers and stickers
+          if (!ctx) return;
+          
           textLayers.forEach(layer => {
             const x = (layer.x / 100) * canvas.width;
             const y = (layer.y / 100) * canvas.height;
@@ -539,7 +541,7 @@ export default function PhotoEditor() {
                 </span>
               )}
             </div>
-          )}
+          ))}
 
           {cropMode && (
             <div className="absolute inset-0 border-4 border-dashed border-yellow-400 bg-black/20 flex items-center justify-center z-30">
